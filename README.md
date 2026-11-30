@@ -1,0 +1,139 @@
+# Open Auto Filter
+
+An auto filter in the style of a stock DAW auto filter, in VST3 and CLAP formats (plus Audio
+Unit on macOS), written in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and
+egui: a resonant filter whose cutoff is swept by an LFO, locked to your song's tempo if you
+like, and by an envelope follower.
+
+<img src="docs/screenshots/plugin.png" alt="Open Auto Filter sweeping a resonant low-pass over a drum loop: the filter curve at the knob's cutoff in grey and at the left and right channels' modulated cutoffs in blue and purple, the LFO's sine with a dot for each channel, the envelope bar, input and output meters, and the filter, LFO, envelope and output knobs" width="760">
+
+- **Low-pass, high-pass, band-pass and notch** modes, at **12 or 24 dB/oct**.
+- **Cutoff** from 20 Hz to 20 kHz, **Resonance** from flat to a narrow 26 dB peak, and
+  **Drive**, a soft saturation before the filter.
+- An **LFO** with sine, triangle, saw up, saw down, square and sample & hold shapes, at a
+  **rate** from 0.01 to 40 Hz or **synced** to the host's tempo from 8 bars to 1/32 (straight,
+  dotted or triplet), with **Depth** up to ±6 octaves, a **Phase** offset, a **Stereo** phase
+  offset between left and right, and **Retrigger** on transport start. Synced, it follows the
+  song position, so it sweeps the same way on every playback.
+- An **envelope follower** that opens (or, with a negative **Amount**, closes) the filter as the
+  level rises, with **Attack** and **Release**, following the track or an external
+  **sidechain** input.
+- **Mix** of the filtered sound with the dry one, and **Output** gain.
+- The **filter's response** at the knob's cutoff and at each channel's cutoff as it moves now,
+  with the LFO's sweep shaded (drag the handle sideways for the cutoff, up or down for the
+  resonance), the **LFO's shape** with where each channel is in it, the envelope, and
+  **input and output meters**.
+- Mono or stereo. Drag the corner to resize the window. Drag a knob up or down to turn it, hold
+  Shift for fine steps, and double-click to reset it.
+
+## How it works
+
+The filter is a trapezoidal (TPT, "zero-delay-feedback") state-variable filter, which stays
+stable and smooth while its cutoff moves every sample. The LFO and the envelope add octaves to
+the cutoff, which is then clamped to a safe range below Nyquist. Each block reads the host's
+tempo and position, so a synced LFO lands on the beat. [`src/filter.rs`](src/filter.rs),
+[`src/lfo.rs`](src/lfo.rs) and [`src/envelope.rs`](src/envelope.rs) are the building blocks,
+each with its own tests; [`src/auto_filter.rs`](src/auto_filter.rs) wires them together.
+Nothing is allocated on the audio thread.
+
+Decisions behind the design, and the alternatives that were turned down, are recorded in
+[`docs/adr/`](docs/adr). Check there before changing how something works. An ADR marked
+`proposed` isn't built on `main` yet.
+
+## Building
+
+```sh
+cargo xtask bundle auto_filter --release
+```
+
+This writes `target/bundled/AutoFilter.vst3` and `AutoFilter.clap`. On Windows, copy them to
+`C:\Program Files\Common Files\VST3` and `C:\Program Files\Common Files\CLAP`, or use the
+installer below.
+
+Every push to `main` and every pull request is built for Windows, Linux and macOS (universal:
+Apple Silicon and Intel) by `.github/workflows/build.yml`. The bundles are attached to each run
+as artifacts. A pull request that only changes the website or documentation (`site/`, `docs/`,
+`.claude/`, `.github/workflows/pages.yml` or any `.md` file) skips the build steps, so its
+required checks pass at once.
+
+The macOS build also has `AutoFilter.component`, an Audio Unit for Logic, GarageBand and other
+hosts that only load Audio Units. It's the CLAP wrapped with
+[clap-wrapper](https://github.com/free-audio/clap-wrapper), with the CLAP inside it, so it works
+on its own. To build it on a Mac, run `./au/build.sh` after
+`cargo xtask bundle-universal auto_filter --release`. CI checks it with Apple's `auval`.
+
+The macOS builds aren't signed, so macOS blocks them at first. After copying them to
+`~/Library/Audio/Plug-Ins/VST3`, `~/Library/Audio/Plug-Ins/CLAP` and
+`~/Library/Audio/Plug-Ins/Components`, clear the quarantine flag with
+`xattr -dr com.apple.quarantine` on each bundle.
+
+There's also a standalone app:
+
+```sh
+cargo run --release --bin auto-filter-standalone -- --input-device ""
+```
+
+An empty `--input-device` lists the available inputs. Pass one of the names to filter it. If
+WASAPI complains about the buffer size, pass `--sample-rate` and `--period-size` to match the
+interface, such as `--sample-rate 44100 --period-size 1024`. The standalone has no transport
+(a synced LFO runs at 120 BPM) and no sidechain input.
+
+### Installing on Windows with the wizard
+
+Download `open-auto-filter-<version>-windows-setup.exe` from the
+[latest release](https://github.com/hamelatoire-plugins/open-auto-filter/releases/latest) and
+run it. It asks for administrator rights, then has a checkbox for each format: VST3 goes to
+`C:\Program Files\Common Files\VST3` and CLAP to `C:\Program Files\Common Files\CLAP`. Run it
+again to update. The installer isn't signed, so SmartScreen may warn about it. Choose
+"More info", then "Run anyway".
+
+To build the installer yourself, install [Inno Setup](https://jrsoftware.org/isinfo.php) 6,
+bundle the plugin, then run `installer/windows/build.ps1`:
+
+```powershell
+cargo xtask bundle auto_filter --release
+./installer/windows/build.ps1
+```
+
+It writes the installer to `target/installer/`.
+
+## Tests
+
+```sh
+cargo test --lib
+```
+
+The tests check that the low-pass attenuates highs and the high-pass lows at both slopes, that
+each is 3 dB down at the cutoff and falls at 12 or 24 dB/oct, that band-pass and notch centre
+on the cutoff, that resonance makes a peak at the cutoff, that the curve the editor draws
+matches the processed audio, that the filter stays stable and finite at full resonance while
+sweeping between the extreme cutoffs at 22.05 to 192 kHz, that it decays to exact zero without
+denormals, the cutoff clamp below Nyquist, the synced rates (dotted and triplet included), the
+LFO's shapes, phase locking to the song position and retrigger, the envelope's attack and
+release, that modulation is in octaves, the stereo phase offset, the sidechain, the mix and
+drive, that nothing produces NaNs even from NaN or infinite input, and that processing never
+allocates.
+
+## Releases
+
+To publish a [release](https://github.com/hamelatoire-plugins/open-auto-filter/releases), add
+a label to the pull request before merging it:
+
+| Label           | Example         |
+| --------------- | --------------- |
+| `release:patch` | 0.1.4 → 0.1.5   |
+| `release:minor` | 0.1.4 → 0.2.0   |
+| `release:major` | 0.1.4 → 1.0.0   |
+
+A merge without one of these labels publishes nothing. The release has the VST3 and CLAP
+bundles for Windows, Linux and macOS attached, the Audio Unit in the macOS zip, and the Windows
+installer. To publish a specific version, push a tag such as `v0.2.0`. See
+[ADR 0009](docs/adr/0009-release-label-on-the-pull-request.md).
+
+After a release, run `/update-website` in Claude Code. The skill in
+`.claude/skills/update-website/` compares the site in `site/` with what the release contains,
+then opens a pull request for whatever is out of date.
+
+## Licence
+
+GPL-3.0-or-later; see `COPYING`.

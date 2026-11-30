@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open Auto Filter: a free auto filter plugin</title>
+  <meta name="description" content="A free, open-source auto filter plugin: a resonant filter swept by a tempo-synced LFO and an envelope follower, in VST3 and CLAP formats for Windows, macOS and Linux, and as an Audio Unit on macOS.">
+  <meta property="og:title" content="Open Auto Filter">
+  <meta property="og:description" content="A free, open-source auto filter plugin: a resonant filter swept by a tempo-synced LFO and an envelope follower, in VST3 and CLAP formats for Windows, macOS and Linux, and as an Audio Unit on macOS.">
+  <meta property="og:image" content="screenshots/plugin.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="wrap top">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>Open Auto Filter</a>
+    <nav>
+      <a class="hub" href="https://hamelatoire-plugins.github.io/">&larr; All plugins</a>
+      <a href="#features">Features</a>
+      <a href="#download">Download</a>
+      <a href="https://github.com/hamelatoire-plugins/open-auto-filter">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="wrap hero">
+      <div>
+        <h1>Open Auto Filter</h1>
+        <p class="lede">A free auto filter plugin for your DAW. Sweep a resonant filter in time
+          with the song, make a pad breathe, let a kick open a bass's filter, and watch the cutoff
+          move as you hear it.</p>
+        <ul class="tags">
+          <li>VST3</li>
+          <li>CLAP</li>
+          <li>Audio Unit</li>
+          <li>Windows</li>
+          <li>macOS</li>
+          <li>Linux</li>
+          <li>Free and open source (GPL)</li>
+        </ul>
+        <div class="actions">
+          <a class="button primary" href="#download">Download</a>
+          <a class="button" href="https://github.com/hamelatoire-plugins/open-auto-filter">Source on GitHub</a>
+        </div>
+      </div>
+      <figure class="shot">
+        <img src="screenshots/plugin.png" width="1500" height="931"
+             alt="Open Auto Filter sweeping a resonant low-pass: the filter curve at each channel's moving cutoff, the LFO's sine with a dot for each channel, the envelope, input and output meters, and the knobs">
+        <figcaption>A resonant low-pass swept by a sine LFO, the right channel 90&deg; ahead</figcaption>
+      </figure>
+    </div>
+
+    <section id="features">
+      <div class="wrap">
+        <h2>What it does</h2>
+        <p class="sub">Everything a stock DAW auto filter has.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>Four modes, two slopes</h3>
+            <p>Low-pass, high-pass, band-pass and notch, at 12 or 24&nbsp;dB/oct.</p>
+          </div>
+          <div class="card">
+            <h3>Cutoff, resonance, drive</h3>
+            <p>Cutoff from 20&nbsp;Hz to 20&nbsp;kHz, resonance from flat to a 26&nbsp;dB peak, and soft saturation before the filter. Stable at any setting, however fast it moves.</p>
+          </div>
+          <div class="card">
+            <h3>Six LFO shapes</h3>
+            <p>Sine, triangle, saw up, saw down, square and sample &amp; hold, up to &plusmn;6 octaves deep.</p>
+          </div>
+          <div class="card">
+            <h3>In time with the song</h3>
+            <p>A rate in Hz, or synced from 8 bars to 1/32, dotted and triplet included. Synced, it follows the song position, so every playback sweeps the same way.</p>
+          </div>
+          <div class="card">
+            <h3>Stereo movement</h3>
+            <p>Run the right channel&rsquo;s LFO ahead of the left&rsquo;s, up to a full cycle, so the filter moves across the stereo field.</p>
+          </div>
+          <div class="card">
+            <h3>Envelope follower</h3>
+            <p>Open or close the filter with the level, with attack and release, following the track or another one through the sidechain.</p>
+          </div>
+          <div class="card">
+            <h3>See it move</h3>
+            <p>The filter curve at the cutoff it&rsquo;s at now, the LFO&rsquo;s shape with where it is, the envelope, and input and output meters.</p>
+          </div>
+          <div class="card">
+            <h3>Free, for good</h3>
+            <p>Licensed GPL-3.0-or-later. Read it, build it, change it.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="formats">
+      <div class="wrap">
+        <h2>Formats</h2>
+        <p class="sub">All three formats run the same filter.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>VST3</h3>
+            <p>For most DAWs: Ableton Live, Cubase, Studio One, Reaper, FL Studio, Bitwig and more.</p>
+          </div>
+          <div class="card">
+            <h3>CLAP</h3>
+            <p>For DAWs with CLAP support, such as Bitwig, Reaper and Studio One.</p>
+          </div>
+          <div class="card">
+            <h3>Audio Unit</h3>
+            <p>For Logic Pro and GarageBand on macOS, which only load Audio Units.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="download">
+      <div class="wrap">
+        <h2>Download</h2>
+        <p class="sub">Every download comes from the
+          <a href="https://github.com/hamelatoire-plugins/open-auto-filter/releases/latest">latest release on GitHub</a>.</p>
+
+        <!--
+          Each link with data-asset points at releases/latest/download/<asset>, so it works with
+          no script. download.js checks the latest release: if there isn't one, the links fall
+          back to the releases page; if there is, links to files it doesn't have are hidden, and
+          links with data-asset-pattern (file names that carry the version) are filled in.
+          A link with data-fallback stays, pointing at the latest release page, when the file
+          isn't found.
+        -->
+        <div class="grid">
+          <div class="card platform">
+            <h3>Windows <small>64-bit</small></h3>
+            <ul class="files">
+              <li>
+                <a data-asset-pattern="-windows-setup\.exe$" data-fallback
+                   href="https://github.com/hamelatoire-plugins/open-auto-filter/releases/latest">
+                  <strong>Installer</strong><span>Installs the VST3 and CLAP plugins</span></a>
+              </li>
+              <li>
+                <a data-asset="open-auto-filter-plugins-windows.zip"
+                   href="https://github.com/hamelatoire-plugins/open-auto-filter/releases/latest/download/open-auto-filter-plugins-windows.zip">
+                  <strong>VST3 and CLAP</strong><span>open-auto-filter-plugins-windows.zip</span></a>
+              </li>
+            </ul>
+          </div>
+          <div class="card platform">
+            <h3>macOS <small>Apple Silicon and Intel</small></h3>
+            <ul class="files">
+              <li>
+                <a data-asset="open-auto-filter-plugins-macos-universal.zip"
+                   href="https://github.com/hamelatoire-plugins/open-auto-filter/releases/latest/download/open-auto-filter-plugins-macos-universal.zip">
+                  <strong>VST3, CLAP and Audio Unit</strong><span>open-auto-filter-plugins-macos-universal.zip</span></a>
+              </li>
+            </ul>
+          </div>
+          <div class="card platform">
+            <h3>Linux <small>x86-64</small></h3>
+            <ul class="files">
+              <li>
+                <a data-asset="open-auto-filter-plugins-linux.zip"
+                   href="https://github.com/hamelatoire-plugins/open-auto-filter/releases/latest/download/open-auto-filter-plugins-linux.zip">
+                  <strong>VST3 and CLAP</strong><span>open-auto-filter-plugins-linux.zip</span></a>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <p class="release-note" id="release-note">Can't find your file? See
+          <a href="https://github.com/hamelatoire-plugins/open-auto-filter/releases">all releases</a>.</p>
+
+        <div class="install">
+          <h3>Installing the plugins</h3>
+          <p>On Windows, the installer puts the plugins in the right folders for you. Otherwise,
+            unzip and copy the <code>.vst3</code> and <code>.clap</code> bundles into your plugin
+            folders, then rescan plugins in your DAW. On macOS, the Audio Unit
+            (<code>.component</code>) goes in <code>~/Library/Audio/Plug-Ins/Components</code>.</p>
+          <table>
+            <thead>
+              <tr><th>System</th><th>VST3</th><th>CLAP</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Windows</td><td><code>C:\Program Files\Common Files\VST3</code></td><td><code>C:\Program Files\Common Files\CLAP</code></td></tr>
+              <tr><td>macOS</td><td><code>~/Library/Audio/Plug-Ins/VST3</code></td><td><code>~/Library/Audio/Plug-Ins/CLAP</code></td></tr>
+              <tr><td>Linux</td><td><code>~/.vst3</code></td><td><code>~/.clap</code></td></tr>
+            </tbody>
+          </table>
+          <p>The macOS builds aren't signed, so macOS blocks them at first. After copying them,
+            clear the quarantine flag with <code>xattr -dr com.apple.quarantine</code> on each
+            bundle.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      Open Auto Filter is free software under the
+      <a href="https://github.com/hamelatoire-plugins/open-auto-filter/blob/main/COPYING">GPL-3.0-or-later</a>.
+      Source, issues and build instructions are on
+      <a href="https://github.com/hamelatoire-plugins/open-auto-filter">GitHub</a>.
+      It's one of the free <a href="https://hamelatoire-plugins.github.io/">Hamelatoire audio plugins</a>.
+      VST is a trademark of Steinberg Media Technologies GmbH.
+    </div>
+  </footer>
+
+  <script src="download.js" defer></script>
+</body>
+</html>
