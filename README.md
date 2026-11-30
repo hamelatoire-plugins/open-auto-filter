@@ -5,7 +5,15 @@ Unit on macOS), written in Rust with [nice-plug](https://codeberg.org/RustAudio/
 egui: a resonant filter whose cutoff is swept by an LFO, locked to your song's tempo if you
 like, and by an envelope follower.
 
-<img src="docs/screenshots/plugin.png" alt="Open Auto Filter sweeping a resonant low-pass over a drum loop: the filter curve at the knob's cutoff in grey and at the left and right channels' modulated cutoffs in blue and purple, the LFO's sine with a dot for each channel, the envelope bar, input and output meters, and the filter, LFO, envelope and output knobs" width="760">
+<img src="docs/screenshots/plugin.png" alt="Open Auto Filter's simple view sweeping a resonant low-pass over a drum loop: the filter curve at the knob's cutoff in grey and at the modulated cutoff in blue, the LFO's sine with a dot where it is now, the envelope bar, input and output meters, and one row of knobs: cutoff, resonance, LFO rate and depth with the Hz and sync switches, mix and output" width="760">
+
+- **Simple and advanced views.** The simple view shows the mode, cutoff, resonance, the LFO's
+  rate and depth, mix and output. The advanced view adds the slope, drive, the LFO's shape,
+  phase, stereo and retrigger, and the envelope follower. Hidden controls keep working, and the
+  simple view names any that are changed, so nothing shapes the sound out of sight. The view is
+  saved with the session.
+
+<img src="docs/screenshots/advanced.png" alt="Open Auto Filter's advanced view: the left and right channels' cutoffs in blue and purple, and the filter, LFO, envelope follower and output sections with every knob, the LFO shapes and the sidechain switch" width="760">
 
 - **Low-pass, high-pass, band-pass and notch** modes, at **12 or 24 dB/oct**.
 - **Cutoff** from 20 Hz to 20 kHz, **Resonance** from flat to a narrow 26 dB peak, and
