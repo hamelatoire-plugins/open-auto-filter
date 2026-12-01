@@ -27,6 +27,15 @@ like, and by an envelope follower.
   level rises, with **Attack** and **Release**, following the track or an external
   **sidechain** input.
 - **Mix** of the filtered sound with the dry one, and **Output** gain.
+- **Twelve factory presets** in the menu at the top, in both views: slow and stereo sweeps
+  (Slow Sweep, Wide Drift, Notch Swirl), tempo-synced wobbles and rhythms (Quarter Wobble,
+  Eighth Wobble, Triplet Bounce, Sixteenth Chop, Random Steps, Four-Bar Riser) and envelope
+  filters (Funk Quack, Envelope Bloom, Dark Pump). They leave the mix, output and sidechain
+  switch where they are, can be undone like a knob move, and the menu shows the preset's name
+  until a knob moves.
+
+<img src="docs/screenshots/presets.png" alt="The preset menu open at the top of Open Auto Filter's simple view, listing Slow Sweep, Wide Drift, Notch Swirl, Quarter Wobble, Eighth Wobble, Triplet Bounce, Sixteenth Chop, Random Steps and Four-Bar Riser, with the mode buttons on the row below" width="760">
+
 - The **filter's response** at the knob's cutoff and at each channel's cutoff as it moves now,
   with the LFO's sweep shaded (drag the handle sideways for the cutoff, up or down for the
   resonance), the **LFO's shape** with where each channel is in it, the envelope, and
@@ -119,8 +128,9 @@ sweeping between the extreme cutoffs at 22.05 to 192 kHz, that it decays to exac
 denormals, the cutoff clamp below Nyquist, the synced rates (dotted and triplet included), the
 LFO's shapes, phase locking to the song position and retrigger, the envelope's attack and
 release, that modulation is in octaves, the stereo phase offset, the sidechain, the mix and
-drive, that nothing produces NaNs even from NaN or infinite input, and that processing never
-allocates.
+drive, that nothing produces NaNs even from NaN or infinite input or through any preset, that
+every preset names real parameters in range and is recognised once applied, and that
+processing never allocates.
 
 ## Releases
 

@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 pub mod auto_filter;
 mod editor;
+pub mod presets;
 pub mod envelope;
 pub mod filter;
 pub mod lfo;
@@ -700,6 +701,112 @@ mod tests {
         assert!(!loaded.advanced_view.load(Ordering::Relaxed));
         loaded.deserialize_fields(&saved);
         assert!(loaded.advanced_view.load(Ordering::Relaxed));
+    }
+
+    /// Sets every parameter to what the preset gives it, the way applying it through the
+    /// host does.
+    fn load(params: &AutoFilterParams, preset: &presets::Preset) {
+        for (id, ptr, _) in params.param_map() {
+            // SAFETY: the parameters outlive the call, and nothing else reads them meanwhile.
+            unsafe {
+                if let Some(t) = preset.target(&id, ptr) {
+                    ptr._internal_set_normalized_value(t);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn nan_free_through_every_preset() {
+        let sr = 48_000.0;
+        // Bursts of noise with gaps, so the envelope follower opens and closes.
+        let mut seed = 1u32;
+        let input: Vec<f32> = (0..sr as usize * 2)
+            .map(|i| {
+                seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                let noise = (seed >> 8) as f32 / (1u32 << 24) as f32 * 2.0 - 1.0;
+                if i % 12_000 < 3_000 { noise * 0.8 } else { 0.0 }
+            })
+            .collect();
+        for preset in &presets::PRESETS {
+            let params = AutoFilterParams::default();
+            load(&params, preset);
+            let mut engine = AutoFilter::new(sr);
+            let transport = lfo::Transport { playing: true, tempo: Some(128.0), pos_beats: Some(0.0) };
+            engine.set_block(&params.block_settings(), &transport);
+            let settings = SampleSettings {
+                cutoff_hz: params.cutoff.value(),
+                resonance: params.resonance.value(),
+                drive_db: params.drive.value(),
+                lfo_depth: params.lfo_depth.value(),
+                env_amount: params.env_amount.value(),
+                mix: params.mix.value(),
+                output_gain: util::db_to_gain(params.output.value()),
+            };
+            let mut out = Vec::with_capacity(input.len() * 2);
+            for &x in &input {
+                let mut frame = [0.0; 2];
+                engine.process(&settings, &[x, x], &[x, x], &mut frame);
+                out.extend(frame);
+            }
+            assert!(out.iter().all(|v| v.is_finite() && (*v == 0.0 || v.abs() > f32::MIN_POSITIVE)), "{}", preset.name);
+            assert!(out.iter().any(|&v| v != 0.0), "{}", preset.name);
+        }
+    }
+
+    #[test]
+    fn presets_name_real_parameters_in_range() {
+        use presets::*;
+        let params = AutoFilterParams::default();
+        let map = params.param_map();
+        let names: Vec<_> = PRESETS.iter().map(|p| p.name).collect();
+        assert_eq!(
+            names,
+            [
+                "Slow Sweep", "Wide Drift", "Notch Swirl", "Quarter Wobble", "Eighth Wobble", "Triplet Bounce",
+                "Sixteenth Chop", "Random Steps", "Four-Bar Riser", "Funk Quack", "Envelope Bloom", "Dark Pump",
+            ]
+        );
+        for preset in &PRESETS {
+            for &(id, plain) in preset.values {
+                let (_, ptr, _) = map.iter().find(|(i, _, _)| i == id).unwrap_or_else(|| panic!("{}: no parameter {id}", preset.name));
+                assert!(!KEPT.contains(&id), "{}: sets {id}, which presets keep", preset.name);
+                let back = unsafe { ptr.preview_plain(ptr.preview_normalized(plain)) };
+                assert!((back - plain).abs() <= plain.abs() * 1e-3 + 1e-3, "{}: {id} = {plain} comes back as {back}", preset.name);
+            }
+        }
+        // The choice indices the presets use are the ones the enums declare.
+        let index = |i: f32| i as usize;
+        assert_eq!(ModeParam::from_index(index(LOW_PASS)), ModeParam::LowPass);
+        assert_eq!(ModeParam::from_index(index(HIGH_PASS)), ModeParam::HighPass);
+        assert_eq!(ModeParam::from_index(index(BAND_PASS)), ModeParam::BandPass);
+        assert_eq!(ModeParam::from_index(index(NOTCH)), ModeParam::Notch);
+        assert_eq!(SlopeParam::from_index(index(DB24)), SlopeParam::Db24);
+        assert_eq!(ShapeParam::from_index(index(TRIANGLE)), ShapeParam::Triangle);
+        assert_eq!(ShapeParam::from_index(index(SAW_UP)), ShapeParam::SawUp);
+        assert_eq!(ShapeParam::from_index(index(SQUARE)), ShapeParam::Square);
+        assert_eq!(ShapeParam::from_index(index(SAMPLE_AND_HOLD)), ShapeParam::SampleAndHold);
+        assert_eq!(DivisionParam::from_index(index(FOUR_BARS)), DivisionParam::Bars4);
+        assert_eq!(DivisionParam::from_index(index(QUARTER)), DivisionParam::Quarter);
+        assert_eq!(DivisionParam::from_index(index(EIGHTH)), DivisionParam::Eighth);
+        assert_eq!(DivisionParam::from_index(index(EIGHTH_TRIPLET)), DivisionParam::EighthTriplet);
+        assert_eq!(DivisionParam::from_index(index(SIXTEENTH)), DivisionParam::Sixteenth);
+    }
+
+    #[test]
+    fn an_applied_preset_is_recognised_until_a_knob_moves() {
+        let params = AutoFilterParams::default();
+        assert!(presets::current(&params).is_none());
+        for preset in &presets::PRESETS {
+            load(&params, preset);
+            assert_eq!(presets::current(&params).map(|p| p.name), Some(preset.name));
+            // The output stage and the sidechain switch don't count.
+            set_plain(&params.mix, 0.3);
+            set_plain(&params.env_sidechain, true);
+            assert_eq!(presets::current(&params).map(|p| p.name), Some(preset.name));
+        }
+        set_plain(&params.resonance, 0.99);
+        assert!(presets::current(&params).is_none());
     }
 
     #[test]

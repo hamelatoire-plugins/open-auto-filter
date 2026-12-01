@@ -18,7 +18,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/lfo.rs`: the shapes, the synced note lengths, and the phase locked to the song position (ADR 0004).
 - `src/envelope.rs`: the envelope follower (ADR 0005).
 - `src/auto_filter.rs`: the engine: drive, modulation in octaves (ADR 0006), stereo phase, mix and output gain.
-- `src/lib.rs`: parameters, the sidechain bus (ADR 0007), the host transport and what the editor reads. `src/editor.rs`: the window, with its simple and advanced views (ADR 0012). A new control goes in one view or the other; an advanced-only one also goes in `AutoFilterParams::hidden_changes`.
+- `src/lib.rs`: parameters, the sidechain bus (ADR 0007), the host transport and what the editor reads. `src/editor.rs`: the window, with its simple and advanced views (ADR 0012). `src/presets.rs`: the factory presets the editor applies (ADR 0013). A new control goes in one view or the other; an advanced-only one also goes in `AutoFilterParams::hidden_changes`.
 
 ## Rules the code depends on
 
