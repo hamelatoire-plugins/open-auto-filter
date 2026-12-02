@@ -1,7 +1,7 @@
 use nice_plug::prelude::*;
 use nice_plug_egui::EguiEditorState;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 
 pub mod auto_filter;
 mod editor;
@@ -9,6 +9,7 @@ pub mod presets;
 pub mod envelope;
 pub mod filter;
 pub mod lfo;
+pub mod user_presets;
 
 use auto_filter::{AutoFilter, BlockSettings, SampleSettings, MAX_CHANNELS, MAX_DRIVE_DB};
 use lfo::{Division, Rate, Shape};
@@ -296,6 +297,11 @@ pub struct AutoFilterParams {
     pub mix: FloatParam,
     #[id = "output"]
     pub output: FloatParam,
+
+    /// The user preset last loaded or saved, so the menu still shows it after the editor or
+    /// the project is reopened (ADR 0016).
+    #[persist = "user-preset"]
+    pub user_preset: Arc<RwLock<String>>,
 }
 
 fn milliseconds(name: &str, default: f32, min: f32, max: f32) -> FloatParam {
@@ -393,6 +399,7 @@ impl Default for AutoFilterParams {
                 .with_smoother(SmoothingStyle::Linear(30.0))
                 .with_step_size(0.1)
                 .with_unit(" dB"),
+            user_preset: Arc::new(RwLock::new(String::new())),
         }
     }
 }

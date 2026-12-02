@@ -33,6 +33,12 @@ like, and by an envelope follower.
   filters (Funk Quack, Envelope Bloom, Dark Pump). They leave the mix, output and sidechain
   switch where they are, can be undone like a knob move, and the menu shows the preset's name
   until a knob moves.
+- **User presets**: **Save** the current settings under a name, pick them from the same menu
+  under the factory presets, and **Delete** them. Each is a JSON file you can back up or
+  share, in `Documents\Hamelatoire\Open Auto Filter\Presets` on Windows,
+  `~/Documents/Hamelatoire/Open Auto Filter/Presets` on Linux and
+  `~/Library/Audio/Presets/Hamelatoire/Open Auto Filter/Presets` on macOS; **Folder** opens it.
+  The menu remembers the preset with the project. See [ADR 0015](docs/adr/0015-user-presets.md).
 
 <img src="docs/screenshots/presets.png" alt="The preset menu open at the top of Open Auto Filter's simple view, listing Slow Sweep, Wide Drift, Notch Swirl, Quarter Wobble, Eighth Wobble, Triplet Bounce, Sixteenth Chop, Random Steps and Four-Bar Riser, with the mode buttons on the row below" width="760">
 
@@ -159,8 +165,9 @@ denormals, the cutoff clamp below Nyquist, the synced rates (dotted and triplet 
 LFO's shapes, phase locking to the song position and retrigger, the envelope's attack and
 release, that modulation is in octaves, the stereo phase offset, the sidechain, the mix and
 drive, that nothing produces NaNs even from NaN or infinite input or through any preset, that
-every preset names real parameters in range and is recognised once applied, and that
-processing never allocates.
+every preset names real parameters in range and is recognised once applied, that user presets
+round-trip through their files, survive unknown and missing parameters, skip bad files and get
+safe file names, and that processing never allocates.
 
 ## Releases
 
