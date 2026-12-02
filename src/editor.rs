@@ -1,6 +1,7 @@
 use crate::auto_filter::modulated_cutoff;
 use crate::filter::{self, MAX_STAGES};
 use crate::lfo::{shape_value, Shape};
+use crate::presets::{current, PRESETS};
 use crate::{AutoFilterParams, ModeParam, ShapeParam, Shared, SlopeParam, FLOOR_DB};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, Vec2};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
@@ -127,7 +128,7 @@ impl NiceEguiApp for AutoFilterEditor {
             .min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height))
             .show(ui, |ui| {
                 egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                    top_bar(ui, setter, params, shared);
+                    top_bar(ui, gui, setter, params, shared);
                     ui.add_space(6.0);
 
                     let full = ui.available_rect_before_wrap();
@@ -163,11 +164,13 @@ fn set<P: Param>(setter: &ParamSetter, param: &P, value: P::Plain) {
     setter.end_set_parameter(param);
 }
 
-fn top_bar(ui: &mut egui::Ui, setter: &ParamSetter, params: &AutoFilterParams, shared: &Shared) {
+/// Two rows: the title, the view, the preset and what the host is doing; then the filter's
+/// mode and, in the advanced view, its slope.
+fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &AutoFilterParams, shared: &Shared) {
+    let advanced = params.advanced_view.load(Ordering::Relaxed);
     ui.horizontal(|ui| {
         ui.label(RichText::new("OPEN AUTO FILTER").size(17.0).strong().color(Color32::from_gray(225)));
         ui.add_space(16.0);
-        let advanced = params.advanced_view.load(Ordering::Relaxed);
         for (text, value, hover) in [
             ("SIMPLE", false, "The main controls only. The hidden ones keep working as set"),
             ("ADVANCED", true, "Every control: slope, drive, the LFO's shape, phase, stereo and retrigger, and the envelope follower"),
@@ -176,7 +179,38 @@ fn top_bar(ui: &mut egui::Ui, setter: &ParamSetter, params: &AutoFilterParams, s
                 params.advanced_view.store(value, Ordering::Relaxed);
             }
         }
-        ui.add_space(16.0);
+        ui.add_space(20.0);
+        ui.label(RichText::new("PRESET").color(LABEL));
+        let selected = current(params);
+        egui::ComboBox::from_id_salt("preset")
+            .width(170.0)
+            .selected_text(selected.map_or("Custom", |p| p.name))
+            .show_ui(ui, |ui| {
+                for preset in &PRESETS {
+                    let is = selected.is_some_and(|p| p.name == preset.name);
+                    if ui.selectable_label(is, preset.name).on_hover_text(preset.description).clicked() {
+                        preset.apply(params, gui);
+                    }
+                }
+            });
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let tempo = shared.tempo.load(Ordering::Relaxed);
+            let playing = shared.playing.load(Ordering::Relaxed);
+            let text = if tempo > 0.0 { format!("{tempo:.1} BPM") } else { "no host tempo (120 BPM)".to_owned() };
+            ui.label(RichText::new(text).color(if playing { ACCENT } else { LABEL }));
+            if params.env_sidechain.value() {
+                ui.add_space(16.0);
+                let (text, color) = if shared.sidechain_connected.load(Ordering::Relaxed) {
+                    ("Envelope: sidechain", ENVELOPE)
+                } else {
+                    ("Envelope: sidechain (nothing routed yet)", HOT)
+                };
+                ui.label(RichText::new(text).color(color)).on_hover_text("Route a track to this plugin's sidechain input in your host");
+            }
+        });
+    });
+    ui.add_space(4.0);
+    ui.horizontal(|ui| {
         let mode = params.mode.value();
         for (m, text, hover) in [
             (ModeParam::LowPass, "LOW-PASS", "Passes what's below the cutoff"),
@@ -203,21 +237,6 @@ fn top_bar(ui: &mut egui::Ui, setter: &ParamSetter, params: &AutoFilterParams, s
                 set(setter, &params.slope, s);
             }
         }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let tempo = shared.tempo.load(Ordering::Relaxed);
-            let playing = shared.playing.load(Ordering::Relaxed);
-            let text = if tempo > 0.0 { format!("{tempo:.1} BPM") } else { "no host tempo (120 BPM)".to_owned() };
-            ui.label(RichText::new(text).color(if playing { ACCENT } else { LABEL }));
-            if params.env_sidechain.value() {
-                ui.add_space(16.0);
-                let (text, color) = if shared.sidechain_connected.load(Ordering::Relaxed) {
-                    ("Envelope: sidechain", ENVELOPE)
-                } else {
-                    ("Envelope: sidechain (nothing routed yet)", HOT)
-                };
-                ui.label(RichText::new(text).color(color)).on_hover_text("Route a track to this plugin's sidechain input in your host");
-            }
-        });
     });
 }
 
