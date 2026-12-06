@@ -18,6 +18,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/lfo.rs`: the shapes, the synced note lengths, and the phase locked to the song position (ADR 0004).
 - `src/envelope.rs`: the envelope follower (ADR 0005).
 - `src/auto_filter.rs`: the engine: drive, modulation in octaves (ADR 0006), stereo phase, mix and output gain.
+- `installer/`: the Windows wizard (`windows/`, ADR 0010), the macOS package (`macos/`, ADR 0014) and the Linux packages (`linux/build.sh`: .deb, .rpm and Arch, system-wide, ADR 0016).
 - `src/lib.rs`: parameters, the sidechain bus (ADR 0007), the host transport and what the editor reads. `src/editor.rs`: the window, with its simple and advanced views (ADR 0012). `src/presets.rs`: the factory presets the editor applies (ADR 0013). `src/user_presets.rs`: the user presets as JSON files (ADR 0015), copied unchanged from Open Lo-fi, where it's ADR 0016; a fix goes there and into every plugin. A new control goes in one view or the other; an advanced-only one also goes in `AutoFilterParams::hidden_changes`.
 
 ## Rules the code depends on
@@ -25,7 +26,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - **Real-time safe `process`:** allocate nothing in `process` and never lock on the audio thread. `assert_process_allocs` fails debug builds that allocate in `process`, and `processing_never_allocates` makes the same check in the tests; keep it passing.
 - **The curve the editor draws is the one applied:** both use `filter::design`, and `drawn_response_matches_processed_audio` checks it.
 - **No NaNs or denormals out:** non-finite input is treated as silence, filter states are flushed, and the cutoff is clamped below Nyquist (`no_nans_from_bad_input_or_extreme_settings`, `stable_at_max_resonance_and_extreme_cutoffs`).
-- **Saved identities are permanent:** hosts save the parameter `#[id]`s, the enum variant `#[id]`s, the `advanced_view` persist key (ADR 0012), `CLAP_ID`, `VST3_CLASS_ID`, the AU's manufacturer and subtype codes in `au/CMakeLists.txt` (ADR 0011), the installer's `AppId` (ADR 0010), the macOS package identifiers (ADR 0014) and the `user-preset` persist key (ADR 0015). Renaming one breaks every saved session or install, so add new ones beside the old ones.
+- **Saved identities are permanent:** hosts save the parameter `#[id]`s, the enum variant `#[id]`s, the `advanced_view` persist key (ADR 0012), `CLAP_ID`, `VST3_CLASS_ID`, the AU's manufacturer and subtype codes in `au/CMakeLists.txt` (ADR 0011), the installer's `AppId` (ADR 0010), the macOS package identifiers (ADR 0014), the Linux package names (ADR 0016) and the `user-preset` persist key (ADR 0015). Renaming one breaks every saved session or install, so add new ones beside the old ones.
 - **GPL-3.0-or-later:** the project's licence (ADR 0002). A new dependency needs a GPL-compatible licence.
 
 ## Pull requests
