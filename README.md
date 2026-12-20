@@ -48,6 +48,15 @@ like, and by an envelope follower.
   **input and output meters**.
 - Mono or stereo. Drag the corner to resize the window. Drag a knob up or down to turn it, hold
   Shift for fine steps, and double-click to reset it.
+- **Keyboard**: Tab moves between the controls, with a ring around the focused knob. The arrow
+  keys turn it by 1 %, Page Up and Down by 10 %, Shift a tenth as far. On the filter handle,
+  left and right move the cutoff and up and down the resonance. Every label reads at 4.5:1 or
+  better, and the right channel is dashed, not only purple. See
+  [ADR 0020](docs/adr/0020-accessibility.md).
+- **Updates**, a menu at the top: turn on **Check for updates** and, at most once a day, the
+  plugin asks GitHub for the latest release and says when a newer one is out, with a link to
+  its page. Off by default; it sends only your IP address and the plugin's version, and never
+  downloads or installs anything. See [ADR 0017](docs/adr/0017-opt-in-update-notice.md).
 
 ## How it works
 
@@ -84,6 +93,12 @@ hosts that only load Audio Units. It's the CLAP wrapped with
 [clap-wrapper](https://github.com/free-audio/clap-wrapper), with the CLAP inside it, so it works
 on its own. To build it on a Mac, run `./au/build.sh` after
 `cargo xtask bundle-universal auto_filter --release`. CI checks it with Apple's `auval`.
+
+It also has `AutoFilter AUv3.app`, an app that carries the same plugin as an AUv3 extension,
+for hosts that load only AUv3 and to run the plugin sandboxed, out of the host's process. Put
+it in `/Applications` and open it once so macOS lists the extension. It needs macOS 12, and its
+user presets live in its sandbox, apart from the other formats. Build it with
+`./au/build-auv3.sh`, which needs Xcode. See [ADR 0019](docs/adr/0019-auv3-through-clap-wrapper.md).
 
 The macOS builds aren't signed, so macOS blocks them at first. After copying them to
 `~/Library/Audio/Plug-Ins/VST3`, `~/Library/Audio/Plug-Ins/CLAP` and
@@ -125,7 +140,8 @@ It writes the installer to `target/installer/`.
 Download `open-auto-filter-<version>-macos.pkg` from the
 [latest release](https://github.com/hamelatoire-plugins/open-auto-filter/releases/latest) and open it.
 Choose **Customize** to untick formats. The plugin (universal: Apple Silicon and Intel) goes to
-`/Library/Audio/Plug-Ins/VST3`, `.../CLAP` and `.../Components` (the Audio Unit),
+`/Library/Audio/Plug-Ins/VST3`, `.../CLAP` and `.../Components` (the Audio Unit), and the
+**Audio Unit v3** app to `/Applications` (open it once so hosts list it),
 so the installer asks for an administrator password. Open a newer one to update.
 
 The package isn't signed or notarized yet, so macOS refuses to open it at first:
@@ -143,7 +159,7 @@ delete its bundles from the folders above, then forget its receipts:
 
 ```sh
 pkgutil --pkgs | grep com.hamelatoire.open-auto-filter
-sudo pkgutil --forget com.hamelatoire.open-auto-filter.vst3   # and .clap, .au
+sudo pkgutil --forget com.hamelatoire.open-auto-filter.vst3   # and .clap, .au, .auv3
 ```
 
 To build the package yourself on a Mac, bundle the plugin and the Audio Unit as above, then run
