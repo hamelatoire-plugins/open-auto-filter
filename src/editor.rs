@@ -1,7 +1,9 @@
+use crate::accessibility::key_step;
 use crate::auto_filter::modulated_cutoff;
 use crate::filter::{self, MAX_STAGES};
 use crate::lfo::{shape_value, Shape};
 use crate::presets::{current, KEPT, PRESETS};
+use crate::update_check::{self, Notice, Updates};
 use crate::user_presets::{Factory, PresetMenu};
 use crate::{AutoFilterParams, ModeParam, OpenAutoFilter, ShapeParam, Shared, SlopeParam, FLOOR_DB};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, Vec2};
@@ -28,7 +30,9 @@ const RIGHT: Color32 = Color32::from_rgb(190, 120, 235);
 const ENVELOPE: Color32 = Color32::from_rgb(240, 160, 70);
 const LEVEL: Color32 = Color32::from_rgb(90, 200, 130);
 const HOT: Color32 = Color32::from_rgb(235, 80, 70);
-const DIM: Color32 = Color32::from_gray(80);
+/// The quietest text: axis scales, the filter's summary, disabled controls. Grey 136 is the
+/// darkest neutral grey that reads at 4.5:1 on every panel (ADR 0020).
+const DIM: Color32 = Color32::from_gray(136);
 
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(1000.0, 620.0);
 const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(960.0, 580.0);
@@ -63,6 +67,7 @@ pub fn create(
             shared,
             gui: None,
             meters: Meters::default(),
+            updates: Updates::new(),
         },
     )
 }
@@ -100,6 +105,8 @@ pub struct AutoFilterEditor {
     meters: Meters,
     /// The preset menu, with the user presets (ADR 0016).
     presets: PresetMenu,
+    /// The opt-in update check (ADR 0017). Lives in the editor only; `process` never sees it.
+    updates: Updates,
 }
 
 impl NiceEguiApp for AutoFilterEditor {
@@ -116,6 +123,8 @@ impl NiceEguiApp for AutoFilterEditor {
         ctx.set_global_style(style);
         self.gui = Some(gui);
         self.presets.refresh();
+        // Only does anything if the user has turned the update check on (ADR 0017).
+        self.updates.start();
         Ok(())
     }
 
@@ -138,7 +147,7 @@ impl NiceEguiApp for AutoFilterEditor {
             .min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height))
             .show(ui, |ui| {
                 egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                    top_bar(ui, gui, setter, params, shared, &mut self.presets);
+                    top_bar(ui, gui, setter, params, shared, &mut self.presets, &mut self.updates);
                     ui.add_space(6.0);
 
                     let full = ui.available_rect_before_wrap();
@@ -183,6 +192,7 @@ fn top_bar(
     params: &AutoFilterParams,
     shared: &Shared,
     presets: &mut PresetMenu,
+    updates: &mut Updates,
 ) {
     let advanced = params.advanced_view.load(Ordering::Relaxed);
     ui.horizontal(|ui| {
@@ -203,6 +213,8 @@ fn top_bar(
         if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
             preset.apply(params, gui);
         }
+        ui.add_space(8.0);
+        update_menu(ui, updates);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let tempo = shared.tempo.load(Ordering::Relaxed);
             let playing = shared.playing.load(Ordering::Relaxed);
@@ -247,6 +259,38 @@ fn top_bar(
                 set(setter, &params.slope, s);
             }
         }
+    });
+}
+
+/// The update menu (ADR 0017): the notice when a newer release is out, and the opt-in setting.
+/// The text says exactly what is sent. Nothing is downloaded or installed.
+fn update_menu(ui: &mut egui::Ui, updates: &mut Updates) {
+    let notice: Option<Notice> = updates.visible();
+    // A new release lights the menu's text, so the notice doesn't look like the idle menu.
+    let label = match &notice {
+        Some(_) => RichText::new("New version").color(ENVELOPE).strong(),
+        None => RichText::new("Updates"),
+    };
+    egui::ComboBox::from_id_salt("update-menu").width(110.0).selected_text(label).show_ui(ui, |ui| {
+        ui.set_min_width(260.0);
+        if let Some(n) = &notice {
+            ui.label(format!("{} is out.", n.tag));
+            if ui.button("Open release page").clicked() {
+                update_check::open_release_page(&n.url);
+            }
+            if ui.button("Skip this version").clicked() {
+                updates.skip(&n.tag);
+            }
+            if ui.button("Dismiss").clicked() {
+                updates.dismiss();
+            }
+            ui.separator();
+        }
+        let mut on = updates.state.enabled;
+        if ui.checkbox(&mut on, "Check for updates").changed() {
+            updates.set_enabled(on);
+        }
+        ui.label(RichText::new("Off by default. When on, at most once a day, it asks GitHub for the latest release. Sent: your IP address and this plugin's version. Nothing is downloaded or installed.").small());
     });
 }
 
@@ -310,7 +354,8 @@ fn response_graph(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
     let right = shared.cutoff[1].load(Ordering::Relaxed);
     let stereo = shared.channels.load(Ordering::Relaxed) > 1 && (left / right - 1.0).abs() > 0.01;
     if stereo {
-        painter.add(Path::line(curve(right), Stroke::new(2.0, RIGHT)));
+        // Dashed, so the two channels differ by more than colour (ADR 0020).
+        painter.extend(Path::dashed_line(&curve(right), Stroke::new(2.0, RIGHT), 6.0, 4.0));
         let x = x_of_freq(plot, right);
         painter.line_segment([Pos2::new(x, plot.top()), Pos2::new(x, plot.bottom())], Stroke::new(1.0, RIGHT.gamma_multiply(0.4)));
     }
@@ -323,7 +368,25 @@ fn response_graph(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
     let id = ui.scope_id().with("handle");
     let response = ui
         .interact(Rect::from_center_size(handle, Vec2::splat(22.0)), id, Sense::click_and_drag())
-        .on_hover_text("Drag sideways to set the cutoff, up or down for the resonance. Double-click to reset both.");
+        .on_hover_text("Drag sideways to set the cutoff, up or down for the resonance. Double-click to reset both. With focus, the arrow keys move it.");
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, format!("Filter handle: cutoff {}, resonance {}", params.cutoff, params.resonance)));
+    // With focus, left and right move the cutoff and up and down the resonance (ADR 0020).
+    if response.has_focus() {
+        keep_arrows(ui, response.id);
+        let (across, up) = ui.input(|i| {
+            let fine = if i.modifiers.shift { 0.1 } else { 1.0 };
+            let across = (i.key_pressed(egui::Key::ArrowRight) as i32 - i.key_pressed(egui::Key::ArrowLeft) as i32) as f32;
+            let up = (i.key_pressed(egui::Key::ArrowUp) as i32 - i.key_pressed(egui::Key::ArrowDown) as i32) as f32;
+            (across * fine, up * fine)
+        });
+        for (param, steps) in [(&params.cutoff, across), (&params.resonance, up)] {
+            if steps != 0.0 {
+                setter.begin_set_parameter(param);
+                setter.set_parameter_normalized(param, (param.unmodulated_normalized_value() + steps * crate::accessibility::KEY_STEP).clamp(0.0, 1.0));
+                setter.end_set_parameter(param);
+            }
+        }
+    }
     if response.double_clicked() {
         set(setter, &params.cutoff, params.cutoff.default_plain_value());
         set(setter, &params.resonance, params.resonance.default_plain_value());
@@ -344,6 +407,9 @@ fn response_graph(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
     let hot = response.hovered() || response.dragged();
     painter.circle_filled(handle, if hot { 8.0 } else { 6.5 }, Color32::WHITE);
     painter.circle_stroke(handle, 9.5, Stroke::new(1.5, ACCENT));
+    if response.has_focus() {
+        focus_ring(&painter, handle, 11.0);
+    }
 
     painter.text(rect.left_top() + Vec2::new(12.0, 8.0), Align2::LEFT_TOP, "FILTER", FontId::proportional(12.0), LABEL);
     let now = if stereo {
@@ -394,7 +460,12 @@ fn lfo_view(ui: &mut egui::Ui, rect: Rect, params: &AutoFilterParams, shared: &S
         let x = plot.left() + phase * plot.width();
         let color = if c == 0 { ACCENT } else { RIGHT };
         painter.line_segment([Pos2::new(x, plot.top()), Pos2::new(x, plot.bottom())], Stroke::new(1.0, color.gamma_multiply(0.3)));
-        painter.circle_filled(Pos2::new(x, y_of(v)), 5.0, color);
+        // The right channel's dot is a ring, so the two differ by more than colour (ADR 0020).
+        if c == 0 {
+            painter.circle_filled(Pos2::new(x, y_of(v)), 5.0, color);
+        } else {
+            painter.circle_stroke(Pos2::new(x, y_of(v)), 4.5, Stroke::new(2.0, color));
+        }
     }
 
     painter.text(rect.left_top() + Vec2::new(12.0, 8.0), Align2::LEFT_TOP, "LFO", FontId::proportional(12.0), LABEL);
@@ -632,6 +703,8 @@ fn knob<P: Param>(ui: &mut egui::Ui, setter: &ParamSetter, param: &P, label: &st
     let knob_rect = Rect::from_center_size(Pos2::new(area.center().x, area.top() + size / 2.0), Vec2::splat(size));
     let id = ui.scope_id().with(label);
     let response = ui.interact(knob_rect, id, Sense::click_and_drag()).on_hover_text(hover);
+    // The name and value a screen reader would read, once one is bridged (ADR 0020).
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, enabled, format!("{label}: {param}")));
 
     if response.double_clicked() {
         set(setter, param, param.default_plain_value());
@@ -652,6 +725,16 @@ fn knob<P: Param>(ui: &mut egui::Ui, setter: &ParamSetter, param: &P, label: &st
     }
     if response.drag_stopped() {
         setter.end_set_parameter(param);
+    }
+    // With focus, the arrow keys and Page Up and Down turn the knob (ADR 0020).
+    if response.has_focus() {
+        keep_arrows(ui, response.id);
+        let step = key_step(ui);
+        if step != 0.0 {
+            setter.begin_set_parameter(param);
+            setter.set_parameter_normalized(param, (param.unmodulated_normalized_value() + step).clamp(0.0, 1.0));
+            setter.end_set_parameter(param);
+        }
     }
 
     let painter = ui.painter();
@@ -675,6 +758,9 @@ fn knob<P: Param>(ui: &mut egui::Ui, setter: &ParamSetter, param: &P, label: &st
     painter.add(Path::line(arc(origin.min(value), origin.max(value)), Stroke::new(4.0, accent)));
     let hovered = response.hovered() || response.dragged();
     painter.circle_filled(centre, radius - 6.0, Color32::from_gray(if hovered { 70 } else { 55 }));
+    if response.has_focus() {
+        focus_ring(painter, centre, radius + 1.0);
+    }
     let angle = start + sweep * value;
     painter.line_segment(
         [centre + Vec2::angled(angle) * (radius - 14.0), centre + Vec2::angled(angle) * (radius - 7.0)],
@@ -694,4 +780,125 @@ fn knob<P: Param>(ui: &mut egui::Ui, setter: &ParamSetter, param: &P, label: &st
         FontId::proportional(12.0),
         if enabled { LABEL } else { DIM },
     );
+}
+
+/// Keeps the arrow keys on the focused control. egui otherwise also uses them to move focus to
+/// a neighbouring widget, so one press would step the knob and leave it.
+fn keep_arrows(ui: &egui::Ui, id: egui::Id) {
+    let filter = egui::EventFilter { horizontal_arrows: true, vertical_arrows: true, ..Default::default() };
+    ui.memory_mut(|m| m.set_focus_lock_filter(id, filter));
+    // The filter alone did not hold in the standalone, so also cancel the move egui has
+    // already planned for this frame. Tab is handled before this and is not affected.
+    let arrow = ui.input(|i| {
+        [egui::Key::ArrowUp, egui::Key::ArrowDown, egui::Key::ArrowLeft, egui::Key::ArrowRight].iter().any(|&k| i.key_pressed(k))
+    });
+    if arrow {
+        ui.memory_mut(|m| m.move_focus(egui::FocusDirection::None));
+    }
+}
+
+/// Where keyboard focus is: a ring in the text colour around the focused control (ADR 0020).
+fn focus_ring(painter: &egui::Painter, centre: Pos2, radius: f32) {
+    painter.circle_stroke(centre, radius + 2.0, Stroke::new(2.0, TEXT));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::accessibility::{contrast, delta_e, linear, simulate};
+
+    fn rgb(c: Color32) -> [u8; 3] {
+        [c.r(), c.g(), c.b()]
+    }
+
+    const PANELS: [Color32; 3] = [BACKGROUND, PANEL, GRAPH];
+
+    #[test]
+    fn every_text_colour_reads_at_4_5_to_1_on_every_panel() {
+        for (name, colour) in [("DIM", DIM), ("LABEL", LABEL), ("TEXT", TEXT), ("ACCENT", ACCENT), ("RIGHT", RIGHT), ("ENVELOPE", ENVELOPE)] {
+            for bg in PANELS {
+                let ratio = contrast(rgb(colour), rgb(bg));
+                assert!(ratio >= 4.5, "{name} on {bg:?} is {ratio:.2}");
+            }
+        }
+    }
+
+    /// Draws two controls, one above the other, the lower one claiming the arrows.
+    fn frame(ctx: &egui::Context, events: Vec<egui::Event>, focus: bool) -> Option<egui::Id> {
+        let input = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::splat(200.0))),
+            events,
+            focused: true,
+            ..Default::default()
+        };
+        let mut output = ctx.run_ui(input, |ui| {
+            for (name, y) in [("upper", 20.0), ("lower", 80.0)] {
+                let rect = Rect::from_min_size(Pos2::new(20.0, y), Vec2::splat(30.0));
+                let response = ui.interact(rect, egui::Id::unique(name), Sense::click_and_drag());
+                if name == "lower" {
+                    if focus {
+                        response.request_focus();
+                    }
+                    if response.has_focus() {
+                        keep_arrows(ui, response.id);
+                    }
+                }
+            }
+        });
+        // Nothing draws the textures in a test.
+        output.textures_delta.clear();
+        ctx.memory(|m| m.focused())
+    }
+
+    fn arrow_up() -> egui::Event {
+        egui::Event::Key { key: egui::Key::ArrowUp, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() }
+    }
+
+    #[test]
+    fn an_arrow_stays_on_the_focused_control() {
+        let ctx = egui::Context::default();
+        let lower = Some(egui::Id::unique("lower"));
+        frame(&ctx, vec![], true);
+        frame(&ctx, vec![], false);
+        frame(&ctx, vec![], false);
+        for _ in 0..3 {
+            assert_eq!(frame(&ctx, vec![arrow_up()], false), lower);
+            assert_eq!(frame(&ctx, vec![], false), lower);
+        }
+    }
+
+    /// The same when the arrow arrives before the filter was installed.
+    #[test]
+    fn an_early_arrow_does_not_move_focus_either() {
+        let ctx = egui::Context::default();
+        let lower = Some(egui::Id::unique("lower"));
+        frame(&ctx, vec![], true);
+        assert_eq!(frame(&ctx, vec![arrow_up()], false), lower);
+        assert_eq!(frame(&ctx, vec![], false), lower);
+    }
+
+    #[test]
+    fn dim_is_the_darkest_grey_that_passes() {
+        let backgrounds = PANELS.map(rgb);
+        assert_eq!(crate::accessibility::smallest_grey_for(4.5, &backgrounds), Some(DIM.r()));
+    }
+
+    #[test]
+    fn the_hot_warning_reads_on_the_header() {
+        assert!(contrast(rgb(HOT), rgb(BACKGROUND)) >= 4.5);
+    }
+
+    /// The left and right channels are blue and purple, which a deuteranope barely tells apart.
+    /// That is why the right channel's curve is dashed and its LFO dot a ring. The knob's two
+    /// directions (blue up, orange down) stay apart under every simulation.
+    #[test]
+    fn colour_pairs_under_colour_vision_deficiency() {
+        let deutan = delta_e(simulate(rgb(ACCENT), "deutan"), simulate(rgb(RIGHT), "deutan"));
+        assert!(deutan < 10.0, "if this grows, the dashes are no longer the only cue: {deutan:.1}");
+        for kind in ["protan", "deutan", "tritan"] {
+            let d = delta_e(simulate(rgb(ACCENT), kind), simulate(rgb(ENVELOPE), kind));
+            assert!(d > 40.0, "ACCENT and ENVELOPE under {kind}: {d:.1}");
+        }
+        assert!(delta_e(linear(rgb(ACCENT)), linear(rgb(RIGHT))) > 40.0);
+    }
 }

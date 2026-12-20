@@ -85,6 +85,29 @@ mod tests {
         }
     }
 
+    /// The envelope filter research (ADR 0021): a linear sensitivity pinned normal playing at the
+    /// top of the sweep. Here the window is in dB, so a normal peak sits mid-sweep, a loud one
+    /// still has room above it, and a quiet one still moves the cutoff.
+    #[test]
+    fn a_normal_level_sits_mid_sweep() {
+        let settled = |db: f32| {
+            let mut f = Follower::default();
+            f.set_times(1.0, 1.0, SR);
+            for _ in 0..1_000 {
+                f.process(10f32.powf(db / 20.0));
+            }
+            f.amount()
+        };
+        let normal = settled(-20.0);
+        assert!((0.5..0.65).contains(&normal), "-20 dBFS: {normal}");
+        let loud = settled(-6.0);
+        assert!(loud < 0.9, "-6 dBFS: {loud}");
+        let quiet = settled(-40.0);
+        assert!(quiet > 0.1, "-40 dBFS: {quiet}");
+        // Each 6 dB moves the envelope by the same amount, wherever it is.
+        assert!(((settled(-14.0) - normal) - (settled(-26.0) - settled(-32.0))).abs() < 1e-3);
+    }
+
     #[test]
     fn ignores_non_finite_input_and_settles_to_zero() {
         let mut f = Follower::default();

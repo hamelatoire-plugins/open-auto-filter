@@ -6,10 +6,14 @@ use std::sync::{Arc, RwLock};
 pub mod auto_filter;
 mod editor;
 pub mod presets;
+pub mod accessibility;
 pub mod envelope;
 pub mod filter;
 pub mod lfo;
+pub mod update_check;
 pub mod user_presets;
+#[cfg(test)]
+mod host_tests;
 
 use auto_filter::{AutoFilter, BlockSettings, SampleSettings, MAX_CHANNELS, MAX_DRIVE_DB};
 use lfo::{Division, Rate, Shape};
